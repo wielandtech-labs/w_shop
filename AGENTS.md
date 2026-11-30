@@ -10,8 +10,12 @@ NOT live here — they live in `wielandtech-labs/w_homelab` under
 - `backend/` — Medusa v2 (image `ghcr.io/wielandtech-labs/shop-api`, port 9000).
   Health endpoint: `/health`. Config via env: `DATABASE_URL`, `REDIS_URL`,
   `STORE_CORS`, `ADMIN_CORS`, `AUTH_CORS`, `JWT_SECRET`, `COOKIE_SECRET`.
-  The container runs `medusa db:migrate` before `medusa start` (single
-  replica assumption — revisit if scaling out).
+  The container runs `medusa db:migrate --execute-safe-links` before
+  `medusa start` (single replica assumption — revisit if scaling out).
+  Without that flag, a pending link-table change waits forever at an
+  interactive prompt. Link changes that need a decision (column type
+  changes, drops) are skipped; after an upgrade, check the startup log and
+  run `npx medusa db:migrate --execute-all-links` by hand if one is pending.
 - `storefront/` — Next.js 15 storefront (image
   `ghcr.io/wielandtech-labs/shop-web`, port 8000). Server-side env:
   `MEDUSA_BACKEND_URL`, `NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY`,
