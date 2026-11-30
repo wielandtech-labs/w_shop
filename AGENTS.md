@@ -42,9 +42,15 @@ deploy.** Merge only after validating on a review app or dev.
   `NEXT_PUBLIC_` var for local dev. Anything referenced in CLIENT components
   still gets the build-time value — Stripe checkout
   (`NEXT_PUBLIC_STRIPE_KEY`) will need the same treatment in Phase 2.
-- `generateStaticParams` calls the backend during `next build`; failures are
-  caught and return `[]`, so CI builds work without a live backend (pages
-  render dynamically instead).
+- The product, category and collection pages are `force-dynamic`, with no
+  `generateStaticParams`: CI builds have no backend, and an on-demand ISR
+  render of a page that reads cookies fails with `DYNAMIC_SERVER_USAGE` (500).
+- **Review apps seed themselves.** When `REVIEW_SEED_PUBLISHABLE_KEY` is set
+  (only the w_homelab review-app registry sets it), the shop-api CMD runs
+  `src/scripts/review-seed.ts` after migrations: on a database with no
+  regions it runs the demo seed and gives the publishable key that known
+  value, which the review storefront is configured with. Never set it in
+  dev or prod.
 - Builds run on the shared org runner pool (`homelab-dind`) against the
   in-cluster buildkitd (`driver: remote`); no local Docker daemon, so
   `docker run`/service containers do NOT work in CI.
