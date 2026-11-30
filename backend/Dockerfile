@@ -22,4 +22,6 @@ ENV NODE_ENV=production
 COPY --from=build /app/.medusa/server ./
 EXPOSE 9000
 # db:migrate is idempotent; fine as a pre-start step while we run one replica.
-CMD ["sh", "-c", "npx medusa db:migrate && npx medusa start --host 0.0.0.0 --port 9000"]
+# Only review apps set REVIEW_SEED_PUBLISHABLE_KEY: their fresh database gets
+# the demo seed and a known publishable key (src/scripts/review-seed.ts).
+CMD ["sh", "-c", "npx medusa db:migrate && if [ -n \"$REVIEW_SEED_PUBLISHABLE_KEY\" ]; then npx medusa exec ./src/scripts/review-seed.js; fi && npx medusa start --host 0.0.0.0 --port 9000"]
