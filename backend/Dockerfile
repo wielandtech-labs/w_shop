@@ -10,6 +10,9 @@ RUN node .yarn/releases/yarn-4.12.0.cjs install --immutable
 COPY . .
 RUN node .yarn/releases/yarn-4.12.0.cjs build
 # Production deps for the built server (it has its own package.json, no lockfile)
+# npm applies package.json "overrides" here (yarn ignores them), which keeps a
+# current esbuild in the runtime image while the admin build above stays on the
+# esbuild vite 5 supports. Drop the override once Medusa ships vite >= 6.
 WORKDIR /app/.medusa/server
 RUN npm install --omit=dev
 
