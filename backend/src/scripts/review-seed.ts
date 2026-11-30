@@ -17,6 +17,9 @@ export default async function reviewSeed({ container, args }: ExecArgs) {
   const regions = await container
     .resolve(Modules.REGION)
     .listRegions({}, { take: 1 });
+  // Regions are also the "already seeded" marker. A seed that dies halfway
+  // is not retried (that would touch a non-empty DB); recreate the review
+  // app's database instead.
   if (regions.length) {
     logger.info("Review seed: database already has regions, not seeding.");
     return;
@@ -27,9 +30,14 @@ export default async function reviewSeed({ container, args }: ExecArgs) {
   // Publishable keys are stored in plain text and looked up by token, so the
   // generated key can be swapped for the known value the storefront's
   // review env carries. The module API has no way to set a token.
-  const [apiKey] = await container
+  // A fresh DB gets exactly one publishable key from the seed.
+  const keys = await container
     .resolve(Modules.API_KEY)
     .listApiKeys({ type: "publishable" });
+  if (keys.length !== 1) {
+    throw new Error(`Review seed: expected 1 publishable key, found ${keys.length}`);
+  }
+  const [apiKey] = keys;
   const knex = container.resolve(ContainerRegistrationKeys.PG_CONNECTION);
   await knex("api_key")
     .where({ id: apiKey.id })
