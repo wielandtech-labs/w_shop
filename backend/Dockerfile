@@ -22,6 +22,11 @@ FROM node:24-alpine
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=build /app/.medusa/server ./
+
+# npm is only needed to install dependencies. Its bundled brace-expansion and
+# undici carry High CVEs, and the start command calls the
+# medusa CLI from node_modules/.bin directly (not npx), so drop it.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 EXPOSE 9000
 # db:migrate is idempotent; fine as a pre-start step while we run one replica.
 # --execute-safe-*: without a TTY, a pending link-table or search-index change
@@ -30,4 +35,4 @@ EXPOSE 9000
 # see AGENTS.md for checking them after a Medusa upgrade.
 # Only review apps set REVIEW_SEED_PUBLISHABLE_KEY: their fresh database gets
 # the demo seed and a known publishable key (src/scripts/review-seed.ts).
-CMD ["sh", "-c", "npx medusa db:migrate --execute-safe-links --execute-safe-search && if [ -n \"$REVIEW_SEED_PUBLISHABLE_KEY\" ]; then npx medusa exec ./src/scripts/review-seed.js; fi && npx medusa start --host 0.0.0.0 --port 9000"]
+CMD ["sh", "-c", "./node_modules/.bin/medusa db:migrate --execute-safe-links --execute-safe-search && if [ -n \"$REVIEW_SEED_PUBLISHABLE_KEY\" ]; then ./node_modules/.bin/medusa exec ./src/scripts/review-seed.js; fi && ./node_modules/.bin/medusa start --host 0.0.0.0 --port 9000"]
