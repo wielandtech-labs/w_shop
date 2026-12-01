@@ -15,13 +15,17 @@ NOT live here — they live in `wielandtech-labs/w_homelab` under
   revisit if scaling out). Without those flags, a pending link-table change
   waits forever at an interactive prompt. Link changes that need a decision
   (column type changes, table drops) are skipped **without a log line**, so
-  after every Medusa upgrade run `npx medusa db:migrate` interactively in the
-  pod (`kubectl exec -it`) and pick the changes; don't use
+  after every Medusa upgrade run `./node_modules/.bin/medusa db:migrate`
+  interactively in the pod (`kubectl exec -it`; the runtime image has no
+  npm/npx) and pick the changes; don't use
   `--execute-all-links`, which also drops removed links' tables unasked.
 - `storefront/` — Next.js 15 storefront (image
   `ghcr.io/wielandtech-labs/shop-web`, port 8000). Server-side env:
   `MEDUSA_BACKEND_URL`, `NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY`,
   `NEXT_PUBLIC_BASE_URL`, `NEXT_PUBLIC_DEFAULT_REGION`.
+  `package.json` `resolutions` forces `next/postcss` to `^8.5.34`: Next 15.5
+  pins postcss 8.4.31 (High CVEs). Drop the resolution once a Next bump pins
+  a fixed postcss itself (`yarn why postcss` shows only one version).
 
 ## Image tags drive deployments
 
