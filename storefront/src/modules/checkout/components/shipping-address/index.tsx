@@ -28,7 +28,7 @@ const ShippingAddress = ({
     "shipping_address.country_code": cart?.shipping_address?.country_code || "",
     "shipping_address.province": cart?.shipping_address?.province || "",
     "shipping_address.phone": cart?.shipping_address?.phone || "",
-    email: cart?.email || "",
+    email: cart?.email || customer?.email || "",
   })
 
   const countriesInRegion = useMemo(
@@ -70,16 +70,17 @@ const ShippingAddress = ({
       }))
   }
 
+  // The initial state above is the prefill. Don't reset the form from
+  // cart/customer on later renders: a server refresh (a promo code applied
+  // in the summary, say) passes a new cart object and would overwrite what
+  // the user has typed but not submitted. Only fill in a customer email
+  // that arrives after mount, and only into an empty field.
   useEffect(() => {
-    // Ensure cart is not null and has a shipping_address before setting form data
-    if (cart && cart.shipping_address) {
-      setFormAddress(cart?.shipping_address, cart?.email)
+    if (!cart?.email && customer?.email) {
+      const email = customer.email
+      setFormData((prev) => (prev.email ? prev : { ...prev, email }))
     }
-
-    if (cart && !cart.email && customer?.email) {
-      setFormAddress(undefined, customer.email)
-    }
-  }, [cart, customer?.email])
+  }, [cart?.email, customer?.email])
 
   const handleChange = (
     e: React.ChangeEvent<

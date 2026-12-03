@@ -103,24 +103,45 @@ const Shipping: React.FC<ShippingProps> = ({
   const hasPickupOptions = !!_pickupMethods?.length
 
   useEffect(() => {
+    const calculatedOptions =
+      _shippingMethods?.filter((sm) => sm.price_type === "calculated") ?? []
+
+    if (!calculatedOptions.length) {
+      setIsLoadingPrices(false)
+      return
+    }
+
+    // A server refresh can rerun this effect while an earlier calculation is
+    // still in flight; the cleanup marks that run stale so its late result
+    // cannot overwrite the newer prices or clear the newer spinner.
+    let ignore = false
     setIsLoadingPrices(true)
 
-    if (_shippingMethods?.length) {
-      const promises = _shippingMethods
-        .filter((sm) => sm.price_type === "calculated")
-        .map((sm) => calculatePriceForShippingOption(sm.id, cart.id))
+    Promise.allSettled(
+      calculatedOptions.map((sm) =>
+        calculatePriceForShippingOption(sm.id, cart.id)
+      )
+    )
+      .then((res) => {
+        if (ignore) {
+          return
+        }
 
-      if (promises.length) {
-        Promise.allSettled(promises).then((res) => {
-          const pricesMap: Record<string, number> = {}
-          res
-            .filter((r) => r.status === "fulfilled")
-            .forEach((p) => (pricesMap[p.value?.id || ""] = p.value?.amount!))
+        const pricesMap: Record<string, number> = {}
+        res
+          .filter((r) => r.status === "fulfilled")
+          .forEach((p) => (pricesMap[p.value?.id || ""] = p.value?.amount!))
 
-          setCalculatedPricesMap(pricesMap)
+        setCalculatedPricesMap(pricesMap)
+      })
+      .finally(() => {
+        if (!ignore) {
           setIsLoadingPrices(false)
-        })
-      }
+        }
+      })
+
+    return () => {
+      ignore = true
     }
   }, [_shippingMethods, cart.id])
 
