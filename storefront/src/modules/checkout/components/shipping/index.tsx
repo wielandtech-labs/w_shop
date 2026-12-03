@@ -82,7 +82,8 @@ const Shipping: React.FC<ShippingProps> = ({
 
   const isOpen = searchParams.get("step") === "delivery"
 
-  // Memoized so the effects below only rerun when the options really change.
+  // Memoized so the effects below rerun only when availableShippingMethods
+  // changes (a server refresh), not on every render of this component.
   const _shippingMethods = useMemo(
     () =>
       availableShippingMethods?.filter(
