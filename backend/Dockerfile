@@ -9,14 +9,31 @@ COPY .yarn ./.yarn
 RUN node .yarn/releases/yarn-4.12.0.cjs install --immutable
 COPY . .
 RUN node .yarn/releases/yarn-4.12.0.cjs build
-# Production deps for the built server (it has its own package.json, no lockfile)
-# npm install leaves TypeScript 7 (an optional peer of @medusajs/ui's cva, a
-# Go binary with its own CVEs) in the tree as "extraneous"; prune drops it.
-# Only `medusa build` uses TypeScript.
-WORKDIR /app/.medusa/server
-RUN npm install --omit=dev && npm prune --omit=dev \
-  && if [ -n "$(ls -A node_modules/@typescript 2>/dev/null)" ]; then \
-       echo "TypeScript 7 binary still in the runtime deps" >&2; exit 1; fi
+# Production deps for the built server, from yarn.lock. `medusa build` copies
+# package.json unchanged into .medusa/server, so prune this install to its
+# production deps and move it there (npm can't read Yarn Berry's lockfile, so
+# `npm install` there floated with the registry). The cmp checks fail the
+# build if the copied package.json ever diverges or the prune re-resolves
+# anything (`focus` ignores YARN_ENABLE_IMMUTABLE_INSTALLS).
+# Yarn adds node-gyp to any package whose scripts mention it (msgpackr-extract,
+# which ships prebuilt binaries), but nothing compiles native code at runtime,
+# and node-gyp's tar 7 has High CVEs fixed only in tar 8, which node-gyp can't
+# use. So drop node-gyp and tar, after checking (in the whole lockfile, dev
+# deps included) that nothing else needs tar.
+# TypeScript 7 (an optional peer of @medusajs/ui's cva, a Go binary with its
+# own CVEs) must not ship; only `medusa build` uses TypeScript.
+RUN cp yarn.lock /tmp/yarn.lock.orig \
+  && cmp package.json .medusa/server/package.json \
+  && node .yarn/releases/yarn-4.12.0.cjs workspaces focus --production \
+  && cmp yarn.lock /tmp/yarn.lock.orig \
+  && tar_users="$(node .yarn/releases/yarn-4.12.0.cjs why tar --json)" \
+  && if echo "$tar_users" | grep -v '"value":"node-gyp@'; then \
+       echo "something besides node-gyp needs tar" >&2; exit 1; fi \
+  && rm -rf node_modules/node-gyp node_modules/.bin/node-gyp node_modules/tar \
+  && mv node_modules .medusa/server/ \
+  && if [ -n "$(ls -A .medusa/server/node_modules/@typescript 2>/dev/null)" ] \
+       || [ -n "$(find .medusa/server/node_modules -type d -path '*/node_modules/tar')" ]; then \
+       echo "TypeScript 7 or tar still in the runtime deps" >&2; exit 1; fi
 
 FROM node:24-alpine
 WORKDIR /app
@@ -26,7 +43,10 @@ COPY --from=build /app/.medusa/server ./
 # npm is only needed to install dependencies. Its bundled brace-expansion and
 # undici carry High CVEs, and the start command calls the
 # medusa CLI from node_modules/.bin directly (not npx), so drop it.
-RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
+# apk upgrade: pick up Alpine security fixes (busybox, openssl) before the
+# node:24-alpine tag is rebuilt with them.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx \
+  && apk upgrade --no-cache
 EXPOSE 9000
 # db:migrate is idempotent; fine as a pre-start step while we run one replica.
 # --execute-safe-*: without a TTY, a pending link-table or search-index change
