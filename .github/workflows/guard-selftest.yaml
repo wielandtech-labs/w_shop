@@ -1,0 +1,25 @@
+# THROWAWAY (w_shop#31): proves main-head-guard.sh on CI; reverted before review.
+name: guard-selftest
+on:
+  push:
+    branches: [ci/main-head-guard]
+permissions:
+  contents: read
+jobs:
+  selftest:
+    runs-on: homelab-dind
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Guard passes for main's head, fails for old main and this branch
+        shell: bash
+        run: |
+          set -uo pipefail
+          head="$(git rev-parse origin/main)"
+          old="$(git rev-parse origin/main~1)"
+          echo "head=$head old=$old branch=$GITHUB_SHA"
+          SHA="$head" .github/scripts/main-head-guard.sh || { echo "FAIL: head rejected"; exit 1; }
+          if SHA="$old" .github/scripts/main-head-guard.sh; then echo "FAIL: old main commit accepted"; exit 1; fi
+          if SHA="$GITHUB_SHA" .github/scripts/main-head-guard.sh; then echo "FAIL: branch commit accepted"; exit 1; fi
+          echo "PASS: guard accepts only main's head"
