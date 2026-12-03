@@ -28,7 +28,7 @@ const ShippingAddress = ({
     "shipping_address.country_code": cart?.shipping_address?.country_code || "",
     "shipping_address.province": cart?.shipping_address?.province || "",
     "shipping_address.phone": cart?.shipping_address?.phone || "",
-    email: cart?.email || customer?.email || "",
+    email: cart?.email || "",
   })
 
   const countriesInRegion = useMemo(
@@ -45,10 +45,7 @@ const ShippingAddress = ({
     [customer?.addresses, countriesInRegion]
   )
 
-  const setFormAddress = (
-    address?: HttpTypes.StoreCartAddress,
-    email?: string
-  ) => {
+  const setFormAddress = (address?: HttpTypes.StoreCartAddress) => {
     address &&
       setFormData((prevState: Record<string, any>) => ({
         ...prevState,
@@ -62,19 +59,13 @@ const ShippingAddress = ({
         "shipping_address.province": address?.province || "",
         "shipping_address.phone": address?.phone || "",
       }))
-
-    email &&
-      setFormData((prevState: Record<string, any>) => ({
-        ...prevState,
-        email: email,
-      }))
   }
 
   // The initial state above is the prefill. Don't reset the form from
   // cart/customer on later renders: a server refresh (a promo code applied
   // in the summary, say) passes a new cart object and would overwrite what
-  // the user has typed but not submitted. Only fill in a customer email
-  // that arrives after mount, and only into an empty field.
+  // the user has typed but not submitted. Only fall back to the customer's
+  // email, and only while the email field is still empty.
   useEffect(() => {
     if (!cart?.email && customer?.email) {
       const email = customer.email
