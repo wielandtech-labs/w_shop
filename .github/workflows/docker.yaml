@@ -1,8 +1,9 @@
 # wielandtech-labs app build workflow — two-image monorepo variant.
 #
 # Adapted from w_homelab templates/app-repo: this repo builds TWO images
-# (shop-api from backend/, shop-web from storefront/) that share one tag per
-# event so environments stay in lockstep. Tag formats are homelab conventions:
+# (shop-api from backend/, shop-web from storefront/) under one tag per event,
+# but only the image whose directory changed is built (w_shop#24, see
+# .github/scripts/image-mode.sh). Tag formats are homelab conventions:
 #
 #   main push    -> YYYYMMDD-HHMMSS-<shortsha>   (deploys to prod via Flux)
 #   branch push  -> dev-YYYYMMDD-HHMMSS-<shortsha> (deploys to dev via Flux)
@@ -69,9 +70,35 @@ jobs:
           echo "short_sha=${short_sha}" >> "$GITHUB_OUTPUT"
           echo "Tag: ${tag}"
 
+  # Backend unit tests (no database or Docker needed) gate both image builds,
+  # so a failing test never reaches a registry tag that Flux would deploy.
+  test:
+    name: Backend unit tests
+    if: >-
+      github.event_name == 'push' ||
+      (github.event.action != 'closed' &&
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: homelab-dind
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+
+      - name: Install dependencies
+        run: node .yarn/releases/yarn-4.12.0.cjs install --immutable
+
+      - name: Unit tests
+        run: node .yarn/releases/yarn-4.12.0.cjs test:unit
+
   build:
     name: Build and push ${{ matrix.app }}
-    needs: tag
+    needs: [tag, test]
     runs-on: homelab-dind
     strategy:
       matrix:
@@ -80,9 +107,14 @@ jobs:
             context: backend
           - app: shop-web
             context: storefront
+    env:
+      IMAGE: ghcr.io/wielandtech-labs/${{ matrix.app }}
+      TAG: ${{ needs.tag.outputs.tag }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
 
       - name: Set up Docker Buildx (remote buildkitd)
         uses: docker/setup-buildx-action@v3
@@ -101,14 +133,51 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # build, retag or skip; see the script's header.
+      - name: Decide build, retag or skip
+        id: mode
+        shell: bash
+        env:
+          CONTEXT: ${{ matrix.context }}
+          EVENT: ${{ github.event_name }}
+          # The checked-out commit: on pull requests, the merge commit.
+          SHA: ${{ github.sha }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          out="$(.github/scripts/image-mode.sh)"
+          echo "$out" >> "$GITHUB_OUTPUT"
+          mode="$(sed -n 's/^mode=//p' <<< "$out")"
+          case "$mode" in
+            build) note="pushes ${TAG}" ;;
+            retag) note="pushes ${TAG} as a copy of main" ;;
+            *) note="no new tag" ;;
+          esac
+          echo "${{ matrix.app }}: ${mode}, ${note}" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # A main build also moves `main`: the retag source for pull requests,
+      # and its revision label is their and the next main push's diff base.
       - name: Build and push
+        if: steps.mode.outputs.mode == 'build'
         uses: docker/build-push-action@v6
         with:
           context: ${{ matrix.context }}
           push: true
-          tags: ghcr.io/wielandtech-labs/${{ matrix.app }}:${{ needs.tag.outputs.tag }}
-          cache-from: type=registry,ref=ghcr.io/wielandtech-labs/${{ matrix.app }}:buildcache
-          cache-to: type=registry,ref=ghcr.io/wielandtech-labs/${{ matrix.app }}:buildcache,mode=max
+          tags: |
+            ${{ env.IMAGE }}:${{ env.TAG }}
+            ${{ github.event_name == 'push' && github.ref_name == 'main' && format('{0}:main', env.IMAGE) || '' }}
+          labels: org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=registry,ref=${{ env.IMAGE }}:buildcache
+          cache-to: type=registry,ref=${{ env.IMAGE }}:buildcache,mode=max
+
+      - name: Retag main for the review app
+        if: steps.mode.outputs.mode == 'retag'
+        shell: bash
+        env:
+          DIGEST: ${{ steps.mode.outputs.digest }}
+        run: |
+          set -euo pipefail
+          docker buildx imagetools create --tag "${IMAGE}:${TAG}" "${IMAGE}@${DIGEST}"
 
   review-app-upsert:
     name: Deploy review apps

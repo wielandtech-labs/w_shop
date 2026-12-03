@@ -29,8 +29,10 @@ NOT live here — they live in `wielandtech-labs/w_homelab` under
 
 ## Image tags drive deployments
 
-`.github/workflows/docker.yaml` builds BOTH images with one shared tag per
-event (a matrix build off a single tag-compute job):
+`.github/workflows/docker.yaml` tags both images with one shared tag per
+event (a matrix build off a single tag-compute job), but builds only the
+image whose directory changed (`.github/scripts/image-mode.sh`; a change to
+the workflow or that script builds both):
 
 | Event | Tag | Effect |
 |---|---|---|
@@ -41,6 +43,18 @@ event (a matrix build off a single tag-compute job):
 Never change these tag formats — Flux ImagePolicies and the review-app
 automation in w_homelab parse them. **A push to `main` is a production
 deploy.** Merge only after validating on a review app or dev.
+
+An unchanged image gets no new tag on a push, so Flux keeps the one it runs.
+On a pull request it is retagged from `main` to `pr-<n>-<sha>` (no build) when
+its sources equal those `main` was built from, else built, so both review
+apps still deploy. A prod or dev tag can therefore exist for only one of the
+two images: pin and roll back each app's tag on its own. `main` is a floating tag every main build also
+pushes, labelled with the commit it was built from. Pull requests and main
+pushes compare their tree with that commit's for the image's paths, so a
+cancelled or failed main run, or a stacked PR, builds instead of reusing a
+stale image. Other branch pushes compare with their merge base with main, so
+dev can run shop-api and shop-web from different branches.
+No Flux ImagePolicy matches `main`; don't deploy it.
 
 ## Known sharp edges
 
@@ -72,7 +86,8 @@ deploy.** Merge only after validating on a review app or dev.
   `ADMIN_CORS` is `https://pr-<n>-<app>.review.wielandtech.com` with the
   same `<n>` (`src/lib/review-app.ts`); keep those in step with w_homelab's
   `.github/review-apps/shop-api.yaml`. Unit tests: `yarn test:unit` in
-  `backend/` (not run in CI).
+  `backend/`; the `Backend unit tests` job in `docker.yaml` runs them and
+  gates both image builds.
 - Builds run on the shared org runner pool (`homelab-dind`) against the
   in-cluster buildkitd (`driver: remote`); no local Docker daemon, so
   `docker run`/service containers do NOT work in CI.
