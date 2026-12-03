@@ -25,7 +25,7 @@ const dev = {
 
 describe("reviewAppCheck", () => {
   it("accepts a review app", () => {
-    expect(reviewAppCheck(review)).toEqual({ ok: true, pr: 23 });
+    expect(reviewAppCheck(review)).toEqual({ ok: true, pr: 24 });
   });
 
   it("accepts a review app that only has the DATABASE_* parts", () => {
