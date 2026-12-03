@@ -70,18 +70,24 @@ jobs:
           echo "short_sha=${short_sha}" >> "$GITHUB_OUTPUT"
           echo "Tag: ${tag}"
 
-  # Backend unit tests (no database or Docker needed) gate both image builds,
-  # so a failing test never reaches a registry tag that Flux would deploy.
+  # Backend and storefront unit tests (no database or Docker needed) gate both
+  # image builds, so a failing test never reaches a registry tag that Flux
+  # would deploy. Each runs on every event, even when its image is skipped or
+  # retagged: the build job decides that later, and the tests are quick.
   test:
-    name: Backend unit tests
+    name: Unit tests (${{ matrix.dir }})
     if: >-
       github.event_name == 'push' ||
       (github.event.action != 'closed' &&
        github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: homelab-dind
+    strategy:
+      fail-fast: false
+      matrix:
+        dir: [backend, storefront]
     defaults:
       run:
-        working-directory: backend
+        working-directory: ${{ matrix.dir }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
