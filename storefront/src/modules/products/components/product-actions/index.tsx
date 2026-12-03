@@ -90,7 +90,11 @@ export default function ProductActions({
     }
 
     router.replace(pathname + "?" + params.toString())
-  }, [selectedVariant, isValidVariant])
+    // searchParams is read only to keep the other query params. Depending on
+    // it would rerun this on any URL change and overwrite a v_id the user
+    // navigated to with the local selection, so sync only on variant changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedVariant, isValidVariant, pathname, router])
 
   // check if the selected variant is in stock
   const inStock = useMemo(() => {
