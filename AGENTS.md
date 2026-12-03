@@ -90,9 +90,12 @@ older than the guard would still publish).
   the database host is `postgres.<app>-pr-<n>.svc.cluster.local` and
   `ADMIN_CORS` is `https://pr-<n>-<app>.review.wielandtech.com` with the
   same `<n>` (`src/lib/review-app.ts`); keep those in step with w_homelab's
-  `.github/review-apps/shop-api.yaml`. Unit tests: `yarn test:unit` in
-  `backend/`; the `Backend unit tests` job in `docker.yaml` runs them and
-  gates both image builds.
+  `.github/review-apps/shop-api.yaml`.
+- **Unit tests gate both image builds.** `yarn test:unit` in `backend/` and
+  in `storefront/` (plain `node --test` over `src/**/*.test.mjs`, Node
+  22.18+ for the `.ts` imports); the `Unit tests (backend|storefront)` matrix
+  job in `docker.yaml` runs both on every event, and a failure in either skips
+  both builds (and so the review-app deploy).
 - Builds run on the shared org runner pool (`homelab-dind`) against the
   in-cluster buildkitd (`driver: remote`); no local Docker daemon, so
   `docker run`/service containers do NOT work in CI.
