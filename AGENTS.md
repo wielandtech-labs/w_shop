@@ -58,7 +58,8 @@ No Flux ImagePolicy matches `main`; don't deploy it.
 A main run whose commit is no longer main's head fails before it publishes
 anything (`.github/scripts/main-head-guard.sh`): the prod stamp is the run
 time, so re-running an old run would deploy old code as the newest tag. Roll
-back by pinning a tag in w_homelab, never by re-running a run.
+back by pinning a tag in w_homelab, never by re-running a run (runs of commits
+older than the guard would still publish).
 
 ## Known sharp edges
 
