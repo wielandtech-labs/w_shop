@@ -19,6 +19,8 @@ const cart = {
   shipping_methods: [{ id: "sm_1", shipping_option_id: "so_flat" }],
 }
 
+test("THROWAWAY: deliberately failing test (revert me)", () => { assert.equal(1, 2) })
+
 test("key ignores what selecting a shipping method changes", () => {
   const refreshed = {
     ...cart,
