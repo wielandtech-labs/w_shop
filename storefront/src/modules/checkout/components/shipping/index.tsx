@@ -11,7 +11,12 @@ import ErrorMessage from "@modules/checkout/components/error-message"
 import Divider from "@modules/common/components/divider"
 import MedusaRadio from "@modules/common/components/radio"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
+import {
+  CalculatedPrices,
+  calculatedPriceKey,
+  toCalculatedPrices,
+} from "./calculated-prices"
 
 const PICKUP_OPTION_ON = "__PICKUP_ON"
 const PICKUP_OPTION_OFF = "__PICKUP_OFF"
@@ -64,13 +69,16 @@ const Shipping: React.FC<ShippingProps> = ({
   availableShippingMethods,
 }) => {
   const [isLoading, setIsLoading] = useState(false)
-  const [isLoadingPrices, setIsLoadingPrices] = useState(true)
 
   const [showPickupOptions, setShowPickupOptions] =
     useState<string>(PICKUP_OPTION_OFF)
-  const [calculatedPricesMap, setCalculatedPricesMap] = useState<
-    Record<string, number>
-  >({})
+  // The prices of the calculated-price options, with the price key they were
+  // calculated for. A key that differs from the current one means they are
+  // being recalculated.
+  const [calculated, setCalculated] = useState<{
+    key: string
+    prices: CalculatedPrices
+  } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [shippingMethodId, setShippingMethodId] = useState<string | null>(
     cart.shipping_methods?.at(-1)?.shipping_option_id || null
@@ -102,48 +110,50 @@ const Shipping: React.FC<ShippingProps> = ({
 
   const hasPickupOptions = !!_pickupMethods?.length
 
-  useEffect(() => {
-    const calculatedOptions =
-      _shippingMethods?.filter((sm) => sm.price_type === "calculated") ?? []
+  const calculatedIds = useMemo(
+    () =>
+      _shippingMethods
+        ?.filter((sm) => sm.price_type === "calculated")
+        .map((sm) => sm.id) ?? [],
+    [_shippingMethods]
+  )
+  // Changes only when an input of the calculated prices changes, not on every
+  // server refresh (selecting a shipping method refreshes the cart, for one).
+  const priceKey = calculatedPriceKey(cart, calculatedIds)
+  const isLoadingPrices =
+    calculatedIds.length > 0 && calculated?.key !== priceKey
+  // The key whose prices all calculated; a refresh with that key skips the
+  // calls. One with failures is retried on the next refresh.
+  const pricedKey = useRef<string | null>(null)
 
-    if (!calculatedOptions.length) {
-      setIsLoadingPrices(false)
+  useEffect(() => {
+    if (!calculatedIds.length || pricedKey.current === priceKey) {
       return
     }
 
-    // A server refresh can rerun this effect while an earlier calculation is
-    // still in flight; the cleanup marks that run stale so its late result
-    // cannot overwrite the newer prices or clear the newer spinner.
+    // The cleanup marks this run stale when a refresh reruns the effect while
+    // its calculation is still in flight, so its late result cannot
+    // overwrite newer prices.
     let ignore = false
-    setIsLoadingPrices(true)
 
     Promise.allSettled(
-      calculatedOptions.map((sm) =>
-        calculatePriceForShippingOption(sm.id, cart.id)
-      )
-    )
-      .then((res) => {
-        if (ignore) {
-          return
-        }
+      calculatedIds.map((id) => calculatePriceForShippingOption(id, cart.id))
+    ).then((res) => {
+      if (ignore) {
+        return
+      }
 
-        const pricesMap: Record<string, number> = {}
-        res
-          .filter((r) => r.status === "fulfilled")
-          .forEach((p) => (pricesMap[p.value?.id || ""] = p.value?.amount!))
-
-        setCalculatedPricesMap(pricesMap)
-      })
-      .finally(() => {
-        if (!ignore) {
-          setIsLoadingPrices(false)
-        }
-      })
+      const prices = toCalculatedPrices(calculatedIds, res)
+      if (Object.values(prices).every((p) => p !== null)) {
+        pricedKey.current = priceKey
+      }
+      setCalculated({ key: priceKey, prices })
+    })
 
     return () => {
       ignore = true
     }
-  }, [_shippingMethods, cart.id])
+  }, [calculatedIds, cart.id, priceKey])
 
   useEffect(() => {
     if (_pickupMethods?.find((m) => m.id === shippingMethodId)) {
@@ -286,10 +296,14 @@ const Shipping: React.FC<ShippingProps> = ({
                   }}
                 >
                   {_shippingMethods?.map((option) => {
+                    const isCalculated = option.price_type === "calculated"
+                    const calculatedPrice = isLoadingPrices
+                      ? undefined
+                      : calculated?.prices[option.id]
                     const isDisabled =
-                      option.price_type === "calculated" &&
+                      isCalculated &&
                       !isLoadingPrices &&
-                      typeof calculatedPricesMap[option.id] !== "number"
+                      typeof calculatedPrice !== "number"
 
                     return (
                       <Radio
@@ -316,20 +330,25 @@ const Shipping: React.FC<ShippingProps> = ({
                           </span>
                         </div>
                         <span className="justify-self-end text-ui-fg-base">
-                          {option.price_type === "flat" ? (
+                          {!isCalculated ? (
                             convertToLocale({
                               amount: option.amount!,
                               currency_code: cart?.currency_code,
                             })
-                          ) : calculatedPricesMap[option.id] ? (
-                            convertToLocale({
-                              amount: calculatedPricesMap[option.id],
-                              currency_code: cart?.currency_code,
-                            })
                           ) : isLoadingPrices ? (
                             <Loader />
+                          ) : typeof calculatedPrice === "number" ? (
+                            convertToLocale({
+                              amount: calculatedPrice,
+                              currency_code: cart?.currency_code,
+                            })
                           ) : (
-                            "-"
+                            <span
+                              className="text-ui-fg-error"
+                              data-testid="delivery-option-price-error"
+                            >
+                              Price unavailable
+                            </span>
                           )}
                         </span>
                       </Radio>

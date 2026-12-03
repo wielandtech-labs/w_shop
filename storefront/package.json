@@ -13,6 +13,7 @@
     "start": "next start -p 8000",
     "lint": "eslint src",
     "typecheck": "tsc --noEmit",
+    "test:unit": "node --test 'src/**/*.test.mjs'",
     "analyze": "ANALYZE=true next build"
   },
   "dependencies": {
