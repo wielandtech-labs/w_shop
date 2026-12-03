@@ -18,6 +18,7 @@ export default async function reviewSeed({ container, args }: ExecArgs) {
     logger.warn(`Review seed: not a review app, not seeding: ${check.reason}`);
     return;
   }
+  logger.info(`Review seed: review app for PR ${check.pr}.`);
   const token = process.env.REVIEW_SEED_PUBLISHABLE_KEY;
   if (!token?.startsWith("pk_")) {
     throw new Error("REVIEW_SEED_PUBLISHABLE_KEY must be set to a pk_ value");

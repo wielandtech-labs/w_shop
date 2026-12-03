@@ -83,6 +83,15 @@ describe("reviewAppCheck", () => {
     if (!result.ok) expect(result.reason).toMatch(/23.*24|24.*23/);
   });
 
+  it("refuses when the database and admin host name different apps", () => {
+    const result = reviewAppCheck({
+      ...review,
+      DATABASE_URL: review.DATABASE_URL.replace("shop-api-pr", "shop-pr"),
+    });
+    expect(result).toMatchObject({ ok: false });
+    if (!result.ok) expect(result.reason).toMatch(/shop PR 23.*shop-api PR 23/);
+  });
+
   it.each([
     "https://pr-23-shop-api.review.wielandtech.com.evil.example",
     "https://pr-23-shop-api.review.wielandtech.com,https://shop-api.wielandtech.com",
@@ -92,8 +101,8 @@ describe("reviewAppCheck", () => {
   });
 
   it("refuses an unparseable DATABASE_URL", () => {
-    expect(reviewAppCheck({ ...review, DATABASE_URL: "not a url" }).ok).toBe(
-      false
-    );
+    const result = reviewAppCheck({ ...review, DATABASE_URL: "not a url" });
+    expect(result).toMatchObject({ ok: false });
+    if (!result.ok) expect(result.reason).toMatch(/does not parse/);
   });
 });

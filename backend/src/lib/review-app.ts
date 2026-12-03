@@ -6,7 +6,8 @@
 // and dev/prod lack must agree on the PR number:
 //   - the database host Medusa connects to is the review namespace's own
 //     Postgres, postgres.<app>-pr-<n>.svc.cluster.local;
-//   - ADMIN_CORS is exactly https://pr-<n>-<app>.review.wielandtech.com.
+//   - ADMIN_CORS is exactly https://pr-<n>-<app>.review.wielandtech.com,
+//     with the same <app> and <n>.
 
 type Env = Record<string, string | undefined>;
 
@@ -14,16 +15,16 @@ export type ReviewAppCheck =
   | { ok: true; pr: number }
   | { ok: false; reason: string };
 
-const DB_HOST = /^postgres\.[a-z0-9-]+-pr-(\d+)\.svc\.cluster\.local$/;
-const ADMIN_HOST = /^https:\/\/pr-(\d+)-[a-z0-9-]+\.review\.wielandtech\.com$/;
+const DB_HOST = /^postgres\.([a-z0-9-]+)-pr-(\d+)\.svc\.cluster\.local$/;
+const ADMIN_HOST = /^https:\/\/pr-(\d+)-([a-z0-9-]+)\.review\.wielandtech\.com$/;
 
 // Same precedence as medusa-config.ts: DATABASE_URL, else DATABASE_HOST.
-function databaseHost(env: Env): string | undefined {
-  if (!env.DATABASE_URL) return env.DATABASE_HOST;
+function databaseHost(env: Env): string {
+  if (!env.DATABASE_URL) return env.DATABASE_HOST ?? "(unset)";
   try {
     return new URL(env.DATABASE_URL).hostname;
   } catch {
-    return undefined;
+    return "(DATABASE_URL does not parse)";
   }
 }
 
@@ -32,24 +33,26 @@ export function reviewAppCheck(env: Env): ReviewAppCheck {
     return { ok: false, reason: "REVIEW_SEED_PUBLISHABLE_KEY is not set" };
   }
   const host = databaseHost(env);
-  const dbPr = host?.match(DB_HOST)?.[1];
-  if (!dbPr) {
+  const db = host.match(DB_HOST);
+  if (!db) {
     return {
       ok: false,
-      reason: `database host ${host ?? "(unset)"} is not a review app's postgres.<app>-pr-<n>.svc.cluster.local`,
+      reason: `database host ${host} is not a review app's postgres.<app>-pr-<n>.svc.cluster.local`,
     };
   }
-  const adminPr = env.ADMIN_CORS?.match(ADMIN_HOST)?.[1];
-  if (!adminPr) {
+  const admin = env.ADMIN_CORS?.match(ADMIN_HOST);
+  if (!admin) {
     return {
       ok: false,
       reason: `ADMIN_CORS ${env.ADMIN_CORS ?? "(unset)"} is not a review app's https://pr-<n>-<app>.review.wielandtech.com`,
     };
   }
-  if (dbPr !== adminPr) {
+  const [, dbApp, dbPr] = db;
+  const [, adminPr, adminApp] = admin;
+  if (dbApp !== adminApp || dbPr !== adminPr) {
     return {
       ok: false,
-      reason: `database host is PR ${dbPr} but ADMIN_CORS is PR ${adminPr}`,
+      reason: `database host is ${dbApp} PR ${dbPr} but ADMIN_CORS is ${adminApp} PR ${adminPr}`,
     };
   }
   return { ok: true, pr: Number(dbPr) };
