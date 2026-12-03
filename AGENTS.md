@@ -47,8 +47,10 @@ deploy.** Merge only after validating on a review app or dev.
 - **The storefront image build is the lint and type gate.** `next build`
   fails on ESLint errors and TypeScript errors (`next.config.js` no longer
   ignores them). Check before pushing, in `storefront/`: `yarn lint` and
-  `yarn typecheck`. ESLint stays on 8.x with `.eslintrc.js`; below 8.57 the
-  Next rules crash (`no-html-link-for-pages`: "path" must be of type string).
+  `yarn typecheck`. ESLint 9 with flat config (`eslint.config.mjs`), which
+  loads `eslint-config-next` 15 through `FlatCompat`; a `.eslintrc*` file is
+  ignored. Drop the compat layer when moving to `eslint-config-next` 16,
+  which exports flat configs.
 - **NEXT_PUBLIC_* inlining**: Next.js inlines `NEXT_PUBLIC_*` values into
   ALL bundles (including middleware) at build time — runtime env CANNOT
   override them. The image is built with a placeholder key, so server-side
