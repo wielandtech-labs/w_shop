@@ -55,6 +55,10 @@ cancelled or failed main run, or a stacked PR, builds instead of reusing a
 stale image. Other branch pushes compare with their merge base with main, so
 dev can run shop-api and shop-web from different branches.
 No Flux ImagePolicy matches `main`; don't deploy it.
+A main run whose commit is no longer main's head fails before it publishes
+anything (`.github/scripts/main-head-guard.sh`): the prod stamp is the run
+time, so re-running an old run would deploy old code as the newest tag. Roll
+back by pinning a tag in w_homelab, never by re-running a run.
 
 ## Known sharp edges
 

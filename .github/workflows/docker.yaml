@@ -116,6 +116,15 @@ jobs:
         with:
           fetch-depth: 0
 
+      # Fails a re-run of an old main run before it publishes anything
+      # (w_shop#31); see the script's header.
+      - name: Check the commit is main's head
+        if: github.event_name == 'push' && github.ref_name == 'main'
+        shell: bash
+        env:
+          SHA: ${{ github.sha }}
+        run: .github/scripts/main-head-guard.sh
+
       - name: Set up Docker Buildx (remote buildkitd)
         uses: docker/setup-buildx-action@v3
         with:
