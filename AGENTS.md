@@ -70,7 +70,8 @@ deploy.** Merge only after validating on a review app or dev.
   `ADMIN_CORS` is `https://pr-<n>-<app>.review.wielandtech.com` with the
   same `<n>` (`src/lib/review-app.ts`); keep those in step with w_homelab's
   `.github/review-apps/shop-api.yaml`. Unit tests: `yarn test:unit` in
-  `backend/` (not run in CI).
+  `backend/`; the `Backend unit tests` job in `docker.yaml` runs them and
+  gates both image builds.
 - Builds run on the shared org runner pool (`homelab-dind`) against the
   in-cluster buildkitd (`driver: remote`); no local Docker daemon, so
   `docker run`/service containers do NOT work in CI.
