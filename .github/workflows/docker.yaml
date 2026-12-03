@@ -142,7 +142,7 @@ jobs:
           EVENT: ${{ github.event_name }}
           # The checked-out commit: on pull requests, the merge commit.
           SHA: ${{ github.sha }}
-          REF_NAME: ${{ github.ref_name == 'ci/build-changed-images' && 'main' || github.ref_name }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
           set -euo pipefail
           out="$(.github/scripts/image-mode.sh)"
@@ -165,7 +165,7 @@ jobs:
           push: true
           tags: |
             ${{ env.IMAGE }}:${{ env.TAG }}
-            ${{ github.event_name == 'push' && github.ref_name == 'ci/build-changed-images' && format('{0}:ci-verify-24', env.IMAGE) || '' }}
+            ${{ github.event_name == 'push' && github.ref_name == 'main' && format('{0}:main', env.IMAGE) || '' }}
           labels: org.opencontainers.image.revision=${{ github.sha }}
           cache-from: type=registry,ref=${{ env.IMAGE }}:buildcache
           cache-to: type=registry,ref=${{ env.IMAGE }}:buildcache,mode=max

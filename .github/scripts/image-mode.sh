@@ -37,7 +37,7 @@ result() {
 # the tag or its revision label is missing.
 # .Image is the config for a single-platform image, a platform map otherwise.
 read_main() {
-  digest="$(docker buildx imagetools inspect "${IMAGE}:ci-verify-24" --format '{{json .Manifest}}' 2>/dev/null \
+  digest="$(docker buildx imagetools inspect "${IMAGE}:main" --format '{{json .Manifest}}' 2>/dev/null \
     | jq -r '.digest // empty' 2>/dev/null)" || digest=""
   if [ -z "$digest" ]; then
     echo "${IMAGE}:main doesn't exist (or can't be read)." >&2
