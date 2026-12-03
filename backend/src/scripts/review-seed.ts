@@ -1,14 +1,24 @@
 import { ExecArgs } from "@medusajs/framework/types";
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils";
 import seedDemoData from "./seed";
+import { reviewAppCheck } from "../lib/review-app";
 
 // Seeds a fresh review-app database so the paired storefront works
 // (w_homelab#1945). The container CMD runs this only when
 // REVIEW_SEED_PUBLISHABLE_KEY is set, which only the review-app registry in
-// w_homelab does; prod and dev never set it. Even when it runs, it only seeds
-// a database with no regions, so it can't touch a real store.
+// w_homelab does; prod and dev never set it. The script then also checks the
+// database host and admin URL are a review app's (src/lib/review-app.ts) and
+// otherwise logs why and returns, so the server still starts unseeded. Even
+// when it runs, it only seeds a database with no regions, so it can't touch a
+// real store.
 export default async function reviewSeed({ container, args }: ExecArgs) {
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER);
+  const check = reviewAppCheck(process.env);
+  if (!check.ok) {
+    logger.warn(`Review seed: not a review app, not seeding: ${check.reason}`);
+    return;
+  }
+  logger.info(`Review seed: review app for PR ${check.pr}.`);
   const token = process.env.REVIEW_SEED_PUBLISHABLE_KEY;
   if (!token?.startsWith("pk_")) {
     throw new Error("REVIEW_SEED_PUBLISHABLE_KEY must be set to a pk_ value");
