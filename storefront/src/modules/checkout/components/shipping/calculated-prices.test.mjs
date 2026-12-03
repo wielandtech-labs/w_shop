@@ -1,4 +1,5 @@
-// Run with `yarn test:unit` (node --test; Node strips the .ts types itself).
+// Run with `yarn test:unit` (node --test). Needs Node 22.18+ or 23.6+, which
+// strip the .ts types themselves; the storefront image builds on node:24.
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { calculatedPriceKey, toCalculatedPrices } from "./calculated-prices.ts"
@@ -32,6 +33,26 @@ test("key ignores what selecting a shipping method changes", () => {
   )
 })
 
+test("key ignores the order of items and promotions", () => {
+  const two = {
+    ...cart,
+    items: [...cart.items, { id: "item_0", variant_id: "var_2", quantity: 1 }],
+    promotions: [
+      { id: "promo_1", code: "A" },
+      { id: "promo_2", code: "B" },
+    ],
+  }
+  const reordered = {
+    ...two,
+    items: [...two.items].reverse(),
+    promotions: [...two.promotions].reverse(),
+  }
+  assert.equal(
+    calculatedPriceKey(reordered, ["so_calc"]),
+    calculatedPriceKey(two, ["so_calc"])
+  )
+})
+
 test("key changes with the price inputs", () => {
   const base = calculatedPriceKey(cart, ["so_calc"])
   const changed = [
@@ -44,6 +65,7 @@ test("key changes with the price inputs", () => {
     { ...cart, item_total: 1800 },
     { ...cart, region_id: "reg_2" },
     { ...cart, id: "cart_2" },
+    { ...cart, promotions: [{ id: "promo_1", code: "FREESHIP" }] },
   ]
   for (const c of changed) {
     assert.notEqual(calculatedPriceKey(c, ["so_calc"]), base)

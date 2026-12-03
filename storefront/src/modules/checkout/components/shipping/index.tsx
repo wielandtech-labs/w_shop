@@ -11,7 +11,7 @@ import ErrorMessage from "@modules/checkout/components/error-message"
 import Divider from "@modules/common/components/divider"
 import MedusaRadio from "@modules/common/components/radio"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import {
   CalculatedPrices,
   calculatedPriceKey,
@@ -110,41 +110,44 @@ const Shipping: React.FC<ShippingProps> = ({
 
   const hasPickupOptions = !!_pickupMethods?.length
 
-  // Primitive strings, so the effect below reruns only when an input of the
-  // calculated prices changes, not on every server refresh (selecting a
-  // shipping method refreshes the cart, for one).
-  const calculatedIds =
-    _shippingMethods
-      ?.filter((sm) => sm.price_type === "calculated")
-      .map((sm) => sm.id)
-      .join(",") ?? ""
-  const priceKey = calculatedPriceKey(
-    cart,
-    calculatedIds ? calculatedIds.split(",") : []
+  const calculatedIds = useMemo(
+    () =>
+      _shippingMethods
+        ?.filter((sm) => sm.price_type === "calculated")
+        .map((sm) => sm.id) ?? [],
+    [_shippingMethods]
   )
-  const isLoadingPrices = calculated?.key !== priceKey
+  // Changes only when an input of the calculated prices changes, not on every
+  // server refresh (selecting a shipping method refreshes the cart, for one).
+  const priceKey = calculatedPriceKey(cart, calculatedIds)
+  const isLoadingPrices =
+    calculatedIds.length > 0 && calculated?.key !== priceKey
+  // The key whose prices all calculated; a refresh with that key skips the
+  // calls. One with failures is retried on the next refresh.
+  const pricedKey = useRef<string | null>(null)
 
   useEffect(() => {
-    const optionIds = calculatedIds ? calculatedIds.split(",") : []
-
-    if (!optionIds.length) {
+    if (!calculatedIds.length || pricedKey.current === priceKey) {
       return
     }
 
-    // The cleanup marks this run stale when the inputs change while its
-    // calculation is still in flight, so its late result cannot overwrite
-    // the newer prices.
+    // The cleanup marks this run stale when a refresh reruns the effect while
+    // its calculation is still in flight, so its late result cannot
+    // overwrite newer prices.
     let ignore = false
 
     Promise.allSettled(
-      optionIds.map((id) => calculatePriceForShippingOption(id, cart.id))
+      calculatedIds.map((id) => calculatePriceForShippingOption(id, cart.id))
     ).then((res) => {
-      if (!ignore) {
-        setCalculated({
-          key: priceKey,
-          prices: toCalculatedPrices(optionIds, res),
-        })
+      if (ignore) {
+        return
       }
+
+      const prices = toCalculatedPrices(calculatedIds, res)
+      if (Object.values(prices).every((p) => p !== null)) {
+        pricedKey.current = priceKey
+      }
+      setCalculated({ key: priceKey, prices })
     })
 
     return () => {

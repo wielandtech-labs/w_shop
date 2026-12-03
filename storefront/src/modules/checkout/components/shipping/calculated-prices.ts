@@ -13,7 +13,7 @@ export type CalculatedPrices = Record<string, number | null>
 export function calculatedPriceKey(
   cart: Pick<
     HttpTypes.StoreCart,
-    "id" | "region_id" | "currency_code" | "item_total" | "items"
+    "id" | "region_id" | "currency_code" | "item_total" | "items" | "promotions"
   > & {
     shipping_address?: Partial<HttpTypes.StoreCartAddress> | null
   },
@@ -25,7 +25,12 @@ export function calculatedPriceKey(
     cart.region_id,
     cart.currency_code,
     cart.item_total,
-    (cart.items ?? []).map((i) => [i.id, i.variant_id, i.quantity]),
+    // Sorted, so a refresh that lists the same items or promotions in
+    // another order keeps the key.
+    (cart.items ?? [])
+      .map((i) => [i.id, i.variant_id, i.quantity])
+      .sort((x, y) => String(x[0]).localeCompare(String(y[0]))),
+    (cart.promotions ?? []).map((p) => p.code ?? p.id).sort(),
     a
       ? [
           a.country_code,
