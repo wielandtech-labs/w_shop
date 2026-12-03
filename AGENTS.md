@@ -65,7 +65,12 @@ deploy.** Merge only after validating on a review app or dev.
   `src/scripts/review-seed.ts` after migrations: on a database with no
   regions it runs the demo seed and gives the publishable key that known
   value, which the review storefront is configured with. Never set it in
-  dev or prod.
+  dev or prod. The script also refuses (logs why, starts unseeded) unless
+  the database host is `postgres.<app>-pr-<n>.svc.cluster.local` and
+  `ADMIN_CORS` is `https://pr-<n>-<app>.review.wielandtech.com` with the
+  same `<n>` (`src/lib/review-app.ts`); keep those in step with w_homelab's
+  `.github/review-apps/shop-api.yaml`. Unit tests: `yarn test:unit` in
+  `backend/` (not run in CI).
 - Builds run on the shared org runner pool (`homelab-dind`) against the
   in-cluster buildkitd (`driver: remote`); no local Docker daemon, so
   `docker run`/service containers do NOT work in CI.
