@@ -45,10 +45,7 @@ const ShippingAddress = ({
     [customer?.addresses, countriesInRegion]
   )
 
-  const setFormAddress = (
-    address?: HttpTypes.StoreCartAddress,
-    email?: string
-  ) => {
+  const setFormAddress = (address?: HttpTypes.StoreCartAddress) => {
     address &&
       setFormData((prevState: Record<string, any>) => ({
         ...prevState,
@@ -62,24 +59,19 @@ const ShippingAddress = ({
         "shipping_address.province": address?.province || "",
         "shipping_address.phone": address?.phone || "",
       }))
-
-    email &&
-      setFormData((prevState: Record<string, any>) => ({
-        ...prevState,
-        email: email,
-      }))
   }
 
+  // The initial state above is the prefill. Don't reset the form from
+  // cart/customer on later renders: a server refresh (a promo code applied
+  // in the summary, say) passes a new cart object and would overwrite what
+  // the user has typed but not submitted. Only fall back to the customer's
+  // email, and only while the email field is still empty.
   useEffect(() => {
-    // Ensure cart is not null and has a shipping_address before setting form data
-    if (cart && cart.shipping_address) {
-      setFormAddress(cart?.shipping_address, cart?.email)
+    if (!cart?.email && customer?.email) {
+      const email = customer.email
+      setFormData((prev) => (prev.email ? prev : { ...prev, email }))
     }
-
-    if (cart && !cart.email && customer?.email) {
-      setFormAddress(undefined, customer.email)
-    }
-  }, [cart, customer?.email])
+  }, [cart?.email, customer?.email])
 
   const handleChange = (
     e: React.ChangeEvent<
