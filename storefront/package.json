@@ -36,7 +36,7 @@
     "webpack": "^5"
   },
   "devDependencies": {
-    "@babel/core": "^7.17.5",
+    "@babel/core": "^8.0.0",
     "@eslint/eslintrc": "^3",
     "@medusajs/types": "latest",
     "@medusajs/ui-preset": "latest",
