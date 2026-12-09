@@ -4331,16 +4331,16 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@stripe/react-stripe-js@npm:^5.3.0":
-  version: 5.4.1
-  resolution: "@stripe/react-stripe-js@npm:5.4.1"
+"@stripe/react-stripe-js@npm:^8.0.0":
+  version: 8.0.0
+  resolution: "@stripe/react-stripe-js@npm:8.0.0"
   dependencies:
     prop-types: "npm:^15.7.2"
   peerDependencies:
-    "@stripe/stripe-js": ">=8.0.0 <9.0.0"
+    "@stripe/stripe-js": ">=10.3.0 <11.0.0"
     react: ">=16.8.0 <20.0.0"
     react-dom: ">=16.8.0 <20.0.0"
-  checksum: 10/58fbe96ac575f624ab2723ad12d2bc8952bf36ae157a5ece0939d6915ebf44492d9aa5fdd353d8553907451cb4315710694dcba58abf47a6816d273084139a4e
+  checksum: 10/f23e979a669e5278bf7317f8d8ca556d084a1a6457a65cfe37c910d53489119cb1e26d281a1e4b1b1f9a2af825abb1288318179211806cdd3083d6c66fc91d97
   languageName: node
   linkType: hard
 
@@ -7420,7 +7420,7 @@ __metadata:
     "@medusajs/ui": "npm:latest"
     "@medusajs/ui-preset": "npm:latest"
     "@radix-ui/react-accordion": "npm:^1.2.1"
-    "@stripe/react-stripe-js": "npm:^5.3.0"
+    "@stripe/react-stripe-js": "npm:^8.0.0"
     "@stripe/stripe-js": "npm:^8.2.0"
     "@types/lodash": "npm:^4.14.195"
     "@types/node": "npm:17.0.21"
