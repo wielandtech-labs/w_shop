@@ -6,9 +6,9 @@ FROM node:24-alpine AS build
 WORKDIR /app
 COPY package.json yarn.lock .yarnrc.yml ./
 COPY .yarn ./.yarn
-RUN node .yarn/releases/yarn-4.12.0.cjs install --immutable
+RUN node .yarn/releases/yarn-*.cjs install --immutable
 COPY . .
-RUN node .yarn/releases/yarn-4.12.0.cjs build
+RUN node .yarn/releases/yarn-*.cjs build
 # Production deps for the built server, from yarn.lock. `medusa build` copies
 # package.json unchanged into .medusa/server, so prune this install to its
 # production deps and move it there (npm can't read Yarn Berry's lockfile, so
@@ -24,9 +24,9 @@ RUN node .yarn/releases/yarn-4.12.0.cjs build
 # own CVEs) must not ship; only `medusa build` uses TypeScript.
 RUN cp yarn.lock /tmp/yarn.lock.orig \
   && cmp package.json .medusa/server/package.json \
-  && node .yarn/releases/yarn-4.12.0.cjs workspaces focus --production \
+  && node .yarn/releases/yarn-*.cjs workspaces focus --production \
   && cmp yarn.lock /tmp/yarn.lock.orig \
-  && tar_users="$(node .yarn/releases/yarn-4.12.0.cjs why tar --json)" \
+  && tar_users="$(node .yarn/releases/yarn-*.cjs why tar --json)" \
   && if echo "$tar_users" | grep -v '"value":"node-gyp@'; then \
        echo "something besides node-gyp needs tar" >&2; exit 1; fi \
   && rm -rf node_modules/node-gyp node_modules/.bin/node-gyp node_modules/tar \
