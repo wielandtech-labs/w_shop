@@ -20,16 +20,32 @@ RUN node .yarn/releases/yarn-*.cjs build
 # and node-gyp's tar 7 has High CVEs fixed only in tar 8, which node-gyp can't
 # use. So drop node-gyp and tar, after checking (in the whole lockfile, dev
 # deps included) that nothing else needs tar.
+# Medusa 2.23.2 adds a second tar user: @medusajs/medusa -> @medusajs/bundler
+# -> @vercel/nft -> @mapbox/node-pre-gyp -> tar. Only `medusa build --bundle`
+# imports @medusajs/bundler (commands/build.js), never start, db:migrate or
+# exec, so that chain is dropped too. Each link is checked to have no other
+# user, and Medusa's own code to import the bundler nowhere but build.js:
+# anything else that needs one of them fails the build here.
 # TypeScript 7 (an optional peer of @medusajs/ui's cva, a Go binary with its
 # own CVEs) must not ship; only `medusa build` uses TypeScript.
 RUN cp yarn.lock /tmp/yarn.lock.orig \
   && cmp package.json .medusa/server/package.json \
   && node .yarn/releases/yarn-*.cjs workspaces focus --production \
   && cmp yarn.lock /tmp/yarn.lock.orig \
-  && tar_users="$(node .yarn/releases/yarn-*.cjs why tar --json)" \
-  && if echo "$tar_users" | grep -v '"value":"node-gyp@'; then \
-       echo "something besides node-gyp needs tar" >&2; exit 1; fi \
+  && for only in 'tar=node-gyp|@mapbox/node-pre-gyp' \
+       '@mapbox/node-pre-gyp=@vercel/nft' '@vercel/nft=@medusajs/bundler' \
+       '@medusajs/bundler=@medusajs/medusa'; do \
+       users="$(node .yarn/releases/yarn-*.cjs why "${only%%=*}" --json)" || exit 1; \
+       if printf '%s' "$users" | grep -Ev "\"value\":\"(${only#*=})@"; then \
+         echo "something unexpected needs ${only%%=*}" >&2; exit 1; fi; \
+     done \
   && rm -rf node_modules/node-gyp node_modules/.bin/node-gyp node_modules/tar \
+       node_modules/@medusajs/bundler node_modules/@vercel/nft \
+       node_modules/@mapbox/node-pre-gyp node_modules/.bin/node-pre-gyp \
+       node_modules/.bin/nft \
+  && if grep -rlF '@medusajs/bundler' node_modules/@medusajs/*/dist \
+       | grep -Ev '(\.map|\.d\.ts|/medusa/dist/commands/build\.js)$'; then \
+       echo "something besides medusa build imports @medusajs/bundler" >&2; exit 1; fi \
   && mv node_modules .medusa/server/ \
   && if [ -n "$(ls -A .medusa/server/node_modules/@typescript 2>/dev/null)" ] \
        || [ -n "$(find .medusa/server/node_modules -type d -path '*/node_modules/tar')" ]; then \
