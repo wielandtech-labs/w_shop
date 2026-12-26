@@ -4346,10 +4346,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@stripe/stripe-js@npm:^8.2.0":
-  version: 8.11.0
-  resolution: "@stripe/stripe-js@npm:8.11.0"
-  checksum: 10/98fc2109ed4460fcc8aad88d080d6225347396e7a26a91c70514e3bfeda94574c328dc7cd14d478c43093fbfd77ebaeb7ea9bf4f33e5266d492c19239497069a
+"@stripe/stripe-js@npm:^10.0.0":
+  version: 10.5.1
+  resolution: "@stripe/stripe-js@npm:10.5.1"
+  checksum: 10/f671dbd4a7c647e9dae3e7e48fb11506749837fdc92cec2b22ff051faa1ede5183804a2db0e8d04268044a024be3c2e4a5ca06d674d6550180e9a7595ae00e89
   languageName: node
   linkType: hard
 
@@ -7469,7 +7469,7 @@ __metadata:
     "@medusajs/ui-preset": "npm:latest"
     "@radix-ui/react-accordion": "npm:^1.2.1"
     "@stripe/react-stripe-js": "npm:^8.0.0"
-    "@stripe/stripe-js": "npm:^8.2.0"
+    "@stripe/stripe-js": "npm:^10.0.0"
     "@types/lodash": "npm:^4.14.195"
     "@types/node": "npm:17.0.45"
     "@types/pg": "npm:^8.11.0"
