@@ -100,10 +100,10 @@ jobs:
           node-version: "24"
 
       - name: Install dependencies
-        run: node .yarn/releases/yarn-4.12.0.cjs install --immutable
+        run: node .yarn/releases/yarn-*.cjs install --immutable
 
       - name: Unit tests
-        run: node .yarn/releases/yarn-4.12.0.cjs test:unit
+        run: node .yarn/releases/yarn-*.cjs test:unit
 
   build:
     name: Build and push ${{ matrix.app }}

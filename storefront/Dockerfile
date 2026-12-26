@@ -11,11 +11,11 @@ FROM node:24-alpine AS build
 WORKDIR /app
 COPY package.json yarn.lock .yarnrc.yml ./
 COPY .yarn ./.yarn
-RUN node .yarn/releases/yarn-4.12.0.cjs install --immutable
+RUN node .yarn/releases/yarn-*.cjs install --immutable
 COPY . .
 ARG NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY=pk_build_placeholder
 ENV NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY=$NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY
-RUN node .yarn/releases/yarn-4.12.0.cjs build
+RUN node .yarn/releases/yarn-*.cjs build
 
 FROM node:24-alpine
 WORKDIR /app
